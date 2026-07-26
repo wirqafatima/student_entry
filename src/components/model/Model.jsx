@@ -36,8 +36,6 @@ useEffect(() => {
         setAge(student.age);
         setGrade(student.grade);
         setAddress(student.address);
-
-
     }
 },[student])
 

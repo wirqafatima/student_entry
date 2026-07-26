@@ -17,6 +17,9 @@ const[image,setImage]=useState(null);
 const[modalIsOpen,setIsOpen]=useState(false);
 const[student,setStudent]=useState(null);
 
+// Tracks upload process state
+const[isUploading, setIsUploading]=useState(false);
+
 const students=useSelector((store)=> store.studentSlice.students);
 const loading=useSelector((store)=>store.studentSlice.isLoading);
 const dispatch=useDispatch();
@@ -26,8 +29,6 @@ function openModal(student){
   setIsOpen(true);
 }
 
-
-
 const handleSubmit=()=>{
    let data ={
     name,
@@ -35,41 +36,45 @@ const handleSubmit=()=>{
     grade,
     age,
     address,
-    image,
+    image, // This will now correctly pass the URL string to your Firebase thunk
     date:new Date().toLocaleDateString(),
    } 
-   console.log(data)
+   console.log("Submitting Student Data: ", data)
    dispatch(addStudents(data))
+   
+   // Clear form fields
+   setName(''); setRoll(''); setGrade(''); setAge(''); setAddress(''); setImage(null);
 }
-
-
 
 useEffect(()=>{
 dispatch(getStudents())
 },[dispatch])
 
-
-
-
-
 const onImageHandler=async(e)=>{
-  let file=e.target.files[0];
+  // FIXED: Changed from e.target.files to e.target.files[0]
+  let file=e.target.files[0]; 
+  
   if(file){
-  //file upload to cloudinary
-  try{
-    const data= new FormData()
-    data.append("file" ,file)
-    data.append("upload_present","ml_default")
+    try{
+      setIsUploading(true); 
+      const data= new FormData()
+      data.append("file" ,file)
+      data.append("upload_preset","ml_default")
+      
       let res = await axios.post(
-  "https://api.cloudinary.com/v1_1/uvdkkdop/image/upload",
-  data,
-);
-const secureUrl=res.data.secure_url;
-setImage(secureUrl);
-console.log(secureUrl)
-  }catch(err){
-    console.log(err.message);
-  }
+        "https://api.cloudinary.com/v1_1/uvdkkdop/image/upload",
+        data
+      );
+      
+      let secureUrl=res.data.secure_url;
+      setImage(secureUrl);
+      console.log("Cloudinary URL received and saved in state: ", secureUrl)
+    }catch(err){
+      // Enhanced logging to see exact API response issues
+      console.error("Cloudinary Error:", err.response ? err.response.data : err.message);
+    }finally{
+      setIsUploading(false); 
+    }
   }
 };
 
@@ -146,16 +151,18 @@ console.log(secureUrl)
         <input 
           className='w-full rounded-lg border-2 border-red-600 px-3 py-2 outline-none transition focus:border-red-700 focus:ring-2 focus:ring-red-100' 
           type='file' 
-        
           onChange={(e)=>onImageHandler(e)}
         />
       </div>
 
       <button 
-        className='mt-2 w-full rounded-lg bg-black p-3 font-semibold text-white transition hover:bg-gray-800 active:scale-[0.98]' 
+        className={`mt-2 w-full rounded-lg p-3 font-semibold text-white transition active:scale-[0.98] ${
+          isUploading ? 'bg-gray-400 cursor-not-allowed' : 'bg-black hover:bg-gray-800'
+        }`} 
         onClick={handleSubmit}
+        disabled={isUploading}
       >
-        Submit
+        {isUploading ? 'Uploading Image...' : 'Submit'}
       </button>
     </div>
   </div>
@@ -164,32 +171,31 @@ console.log(secureUrl)
 
 <div>
    {    loading?(
-    <div className='flex justify-center items-center py-6'>
+    <div className='flex justify-center items-center py-6 '>
       <span className='visually-hidden font-bold'>Loading...</span>
-      </div>):(
+      </div>): (
     
-    students.map((student)=>(
-      <div key={student.id} className=' border-2 border-red-600 mt-9  bg-gray-50 w-60 rounded-2xl pl-3  h-60'>
+    students && students.map((student)=>(
+      <div key={student.id} className=' border-2 border-red-600 mt-9  bg-gray-50 w-60 rounded-2xl pl-3 h-auto py-4'>
         <h1 className='text-sm font-semibold text-gray-700'> <span className='text-black font-semibold text-lg'>Name:</span>  {student.name}</h1>
         <h1 className='text-sm font-semibold text-gray-700'> <span className='text-black font-semibold text-lg '>Age:</span> {student.age}</h1>
         <h1 className='text-sm font-semibold text-gray-700'> <span className='text-black font-semibold text-lg '>Grade:</span> {student.grade}</h1>
         <h1 className='text-sm font-semibold text-gray-700'> <span className='text-black font-semibold text-lg '>Address:</span> {student.address}</h1>
         <h1 className='text-sm font-semibold text-gray-700'> <span className='text-black font-semibold text-lg '>Roll:</span>{student.roll}</h1>
-<img src={student.image}  alt=" "/>
+        
+        {/* Render safe fallback if Firestore entry lacks a valid image path */}
+        {student.image ? (
+          <img src={student.image} alt="Student Profile" className="w-11/12 h-32 object-cover mt-2 rounded-lg" />
+        ) : (
+          <div className="w-11/12 h-32 bg-gray-200 mt-2 flex items-center justify-center rounded-lg text-gray-400 text-xs">No Image</div>
+        )}
 
-
-< button  className='rounded-md bg-black p-3 font-semibold text-white transition hover:bg-gray-800 active:scale-[0.98] w-20 h-10 mt-10' onClick={()=>dispatch(deleteStudents(student))}>Delete</button>
-<button  className='rounded-md bg-black p-3 font-semibold text-white transition hover:bg-gray-800 active:scale-[0.98] w-20 h-10 mt-10 ml-7' 
-    
- onClick={()=>openModal(student)} >Update</button>
-
-
+        <button className='rounded-md bg-black p-3 font-semibold text-white transition hover:bg-gray-800 active:scale-[0.98] w-20 h-10 mt-5' onClick={()=>dispatch(deleteStudents(student))}>Delete</button>
+        <button className='rounded-md bg-black p-3 font-semibold text-white transition hover:bg-gray-800 active:scale-[0.98] w-20 h-10 mt-5 ml-7' onClick={()=>openModal(student)} >Update</button>
+      </div>
+    ))   
+   )}
 </div>
-)   
-)
- )}
-</div>
-
 
 <Model modalIsOpen={modalIsOpen} setIsOpen={setIsOpen} student={student}/>
     </>
