@@ -1,10 +1,11 @@
 import React from 'react'
-import Student from './components/student'
-
+import Routing from './components/routing/Routing'
 function App() {
   return (
     <div>
-      <Student/>
+       
+    
+      <Routing/>
     </div>
   )
 }

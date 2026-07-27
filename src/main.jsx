@@ -4,13 +4,15 @@ import './index.css'
 import App from './App.jsx'
 import { store } from './store/store'
 import { Provider } from 'react-redux'
+import { BrowserRouter } from "react-router-dom";
 import Modal from 'react-modal'
 Modal.setAppElement('#root')
 createRoot(document.getElementById('root')).render(
   <StrictMode>
+    <BrowserRouter>
     <Provider store={store}>
     <App />
     </Provider>
-
+</BrowserRouter>
   </StrictMode>,
 )
